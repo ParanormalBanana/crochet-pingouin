@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#8ec4ce" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Pingouin" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%238ec4ce'/%3E%3Cellipse cx='32' cy='38' rx='18' ry='16' fill='%235b6570'/%3E%3Ccircle cx='32' cy='22' r='11' fill='%235b6570'/%3E%3Ccircle cx='32' cy='24' r='7' fill='%232d333a'/%3E%3Cellipse cx='32' cy='26' rx='5' ry='4' fill='%23fffdf8'/%3E%3Ccircle cx='29' cy='23' r='1.3' fill='%232d333a'/%3E%3Ccircle cx='35' cy='23' r='1.3' fill='%232d333a'/%3E%3Cpath d='M29 26 L32 29 L35 26 Z' fill='%23f0b14a'/%3E%3C/svg%3E" />
+  <title>Bébé pingouin — suivi rang par rang</title>
+  <style>
+    :root {
+      --bg: #f3eee6;
+      --bg-2: #e7f0f0;
+      --paper: #fffdf9;
+      --ink: #3b3342;
+      --muted: #7a7078;
+      --line: #eadfd4;
+      --blue: #7eb8c4;
+      --blue-deep: #3f7e8a;
+      --pink: #f0b4ad;
+      --blush: #f8d6d1;
+      --cream: #f8e6c0;
+      --mint: #c5e3d4;
+      --mint-deep: #3d7a62;
+      --highlight: #ffe8b0;
+      --highlight-ring: #f0c96a;
+      --done-bg: #f1f7f3;
+      --danger: #c45c5c;
+      --shadow: 0 10px 30px rgba(90, 70, 80, 0.08);
+      --radius: 22px;
+      --tap: 52px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    button, a, label, .step, input, summary { touch-action: manipulation; }
+    .step { scroll-margin-top: 210px; }
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Segoe UI", "Trebuchet MS", "Nunito", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 80% 50% at 10% -10%, #f8d6d1 0%, transparent 50%),
+        radial-gradient(ellipse 70% 40% at 100% 0%, #d7ebee 0%, transparent 46%),
+        var(--bg);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .wrap {
+      width: min(740px, 100%);
+      margin: 0 auto;
+      padding: 16px 14px 80px;
+    }
+    header.hero {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      margin: 6px 2px 16px;
+    }
+    .penguin {
+      flex: 0 0 72px;
+      width: 72px;
+      height: 72px;
+    }
+    h1 {
+      font-size: 1.55rem;
+      line-height: 1.2;
+      margin: 0 0 4px;
+      letter-spacing: -0.03em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+    a { color: var(--blue-deep); }
+    .progress-card {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 253, 249, 0.92);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid #f0e6da;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px 16px 14px;
+      margin-bottom: 16px;
+    }
+    .progress-top {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .ring-wrap {
+      position: relative;
+      width: 128px;
+      height: 128px;
+      flex: 0 0 128px;
+    }
+    .ring-wrap svg {
+      width: 128px;
+      height: 128px;
+      transform: rotate(-90deg);
+    }
+    .ring-bg { fill: none; stroke: #efe6dc; stroke-width: 10; }
+    .ring-fg {
+      fill: none;
+      stroke: url(#ringGrad);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 339.292;
+      stroke-dashoffset: 339.292;
+      transition: stroke-dashoffset 0.5s ease;
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+    .ring-pct {
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+    .ring-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }
+    .stats { flex: 1; min-width: 0; }
+    .stats h2 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+    }
+    .stat-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .stat {
+      background: #f7f1ea;
+      border-radius: 14px;
+      padding: 8px 6px;
+      text-align: center;
+    }
+    .stat b {
+      display: block;
+      font-size: 1.05rem;
+      letter-spacing: -0.03em;
+    }
+    .stat span {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 0;
+      border-radius: 999px;
+      min-height: 44px;
+      padding: 0 16px;
+      font-weight: 650;
+    }
+    .btn-next {
+      background: var(--blue-deep);
+      color: #fff;
+      flex: 1 1 auto;
+      box-shadow: 0 6px 16px rgba(63, 126, 138, 0.28);
+    }
+    .btn-next:disabled {
+      background: var(--mint-deep);
+      box-shadow: none;
+      cursor: default;
+    }
+    .btn-reset {
+      background: #fff;
+      color: var(--danger);
+      border: 1.5px solid #f0c9c9;
+    }
+    .celebrate {
+      display: none;
+      margin-top: 8px;
+      background: var(--mint);
+      color: var(--mint-deep);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-weight: 650;
+      text-align: center;
+    }
+    .celebrate.show { display: block; }
+    details.info {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 4px 16px 4px;
+      margin: 0 0 12px;
+    }
+    details.info summary {
+      cursor: pointer;
+      font-weight: 650;
+      padding: 12px 0;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.info summary::-webkit-details-marker { display: none; }
+    details.info summary::after { content: "＋"; color: var(--muted); font-weight: 400; }
+    details.info[open] summary::after { content: "–"; }
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 16px;
+      padding-bottom: 12px;
+      font-size: 0.9rem;
+    }
+    @media (max-width: 520px) {
+      .legend { grid-template-columns: 1fr; }
+    }
+    .legend code, .step-label code, kbd {
+      font-family: inherit;
+      font-weight: 700;
+      color: var(--blue-deep);
+    }
+    .notes { font-size: 0.9rem; color: var(--muted); padding-bottom: 12px; }
+    .notes ul { margin: 6px 0 0; padding-left: 18px; }
+    .part {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 16px rgba(90, 70, 80, 0.04);
+      margin: 0 0 14px;
+      overflow: hidden;
+    }
+    .part-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border-radius: 0;
+      padding: 14px 16px;
+      min-height: var(--tap);
+      border-bottom: 1px solid transparent;
+    }
+    .part[open] .part-head { border-bottom-color: var(--line); }
+    .part-head h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+    .part-meta {
+      margin: 2px 0 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .mini {
+      margin-left: auto;
+      text-align: right;
+      flex: 0 0 auto;
+    }
+    .mini-bar {
+      width: 88px;
+      height: 8px;
+      background: #efe6dc;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 0 0 4px auto;
+    }
+    .mini-bar > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      background: linear-gradient(90deg, var(--blue), #9ad0b8);
+      border-radius: 99px;
+      transition: width 0.35s ease;
+    }
+    .mini-bar.done > i { background: var(--mint-deep); }
+    .mini small {
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .part-body { padding: 6px 8px 10px; }
+    .step {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 12px 10px;
+      border-radius: 16px;
+      min-height: var(--tap);
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+    .step + .step { margin-top: 2px; }
+    .step:hover { background: #fbf6f0; }
+    .step.next {
+      background: linear-gradient(180deg, #fff8e4, #fff3d1);
+      border-color: var(--highlight-ring);
+      box-shadow: 0 0 0 4px rgba(240, 201, 106, 0.18);
+    }
+    .step.done {
+      background: var(--done-bg);
+      opacity: 0.78;
+    }
+    .step.done .instruction { text-decoration: line-through; text-decoration-color: #c5d4cb; }
+    .step input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 28px;
+      height: 28px;
+      margin: 2px 0 0;
+      flex: 0 0 28px;
+      border: 2px solid #c9b8b0;
+      border-radius: 10px;
+      background: #fff;
+      cursor: pointer;
+      position: relative;
+    }
+    .step input[type="checkbox"]:checked {
+      background: var(--mint-deep);
+      border-color: var(--mint-deep);
+    }
+    .step input[type="checkbox"]:checked::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 3px;
+      width: 7px;
+      height: 13px;
+      border: solid #fff;
+      border-width: 0 3px 3px 0;
+      transform: rotate(45deg);
+    }
+    .step input[type="checkbox"]:focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
+    .step-content { flex: 1; min-width: 0; }
+    .step-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: baseline;
+    }
+    .step-label { font-weight: 750; font-size: 0.98rem; }
+    .badge-next {
+      display: none;
+      background: var(--highlight-ring);
+      color: #5a3e12;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .step.next .badge-next { display: inline-block; }
+    .count {
+      flex: 0 0 auto;
+      background: #eef5f5;
+      color: var(--blue-deep);
+      font-weight: 750;
+      font-size: 0.85rem;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .count.none { background: #f3eee8; color: var(--muted); font-weight: 600; }
+    .instruction {
+      margin: 4px 0 0;
+      font-size: 0.94rem;
+    }
+    .hint {
+      margin: 6px 0 0;
+      font-size: 0.8rem;
+      color: #8a6a3a;
+      background: #fff6e4;
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+    footer.credit {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      padding: 18px 8px 0;
+    }
+    .asterisk { color: var(--blue-deep); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <svg class="penguin" viewBox="0 0 72 72" aria-hidden="true">
+        <ellipse cx="36" cy="66" rx="20" ry="4" fill="#e4d8cc"/>
+        <ellipse cx="36" cy="44" rx="22" ry="22" fill="#5b6570"/>
+        <ellipse cx="36" cy="48" rx="14" ry="15" fill="#fffdf8"/>
+        <circle cx="36" cy="22" r="14" fill="#5b6570"/>
+        <circle cx="36" cy="24" r="9" fill="#2d333a"/>
+        <ellipse cx="36" cy="27" rx="7" ry="6" fill="#fffdf8"/>
+        <circle cx="32.2" cy="23.2" r="1.7" fill="#2d333a"/>
+        <circle cx="39.8" cy="23.2" r="1.7" fill="#2d333a"/>
+        <path d="M32 26.5 L36 30.5 L40 26.5 Z" fill="#f0b14a"/>
+        <ellipse cx="18" cy="42" rx="6" ry="10" fill="#5b6570"/>
+        <ellipse cx="54" cy="42" rx="6" ry="10" fill="#5b6570"/>
+        <ellipse cx="29" cy="64" rx="6" ry="3.2" fill="#2d333a"/>
+        <ellipse cx="43" cy="64" rx="6" ry="3.2" fill="#2d333a"/>
+        <path d="M24 8 c6 2 8 8 8 8" fill="none" stroke="#e06666" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M48 8 c-6 2 -8 8 -8 8" fill="none" stroke="#e06666" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Bébé pingouin</h1>
+        <p>Coche chaque rang au fur et à mesure. Ta progression reste enregistrée sur cet appareil, même hors ligne.</p>
+      </div>
+    </header>
+
+    <section class="progress-card" aria-live="polite">
+      <div class="progress-top">
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <defs>
+              <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#7eb8c4"/>
+                <stop offset="100%" stop-color="#7daf9a"/>
+              </linearGradient>
+            </defs>
+            <circle class="ring-bg" cx="60" cy="60" r="54"/>
+            <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="54"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-pct" id="pct">0%</div>
+            <div class="ring-label">mailles</div>
+          </div>
+        </div>
+        <div class="stats">
+          <h2 id="statusTitle">C’est parti !</h2>
+          <div class="stat-row">
+            <div class="stat"><b id="doneSt">0</b><span>faites</span></div>
+            <div class="stat"><b id="leftSt">0</b><span>restantes</span></div>
+            <div class="stat"><b id="totalSt">0</b><span>au total</span></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn-next" id="btnNext">Prochain rang ↓</button>
+            <button type="button" class="btn-reset" id="btnReset">Réinitialiser</button>
+          </div>
+        </div>
+      </div>
+      <div class="celebrate" id="celebrate">Bravo ! Ton pingouin est terminé 🐧❄️</div>
+    </section>
+
+    <details class="info">
+      <summary>Légende des abréviations</summary>
+      <div class="legend">
+        <div><code>sc</code> = maille serrée (ms)</div>
+        <div><code>inc</code> = augmentation (2 sc dans la même maille)</div>
+        <div><code>tr inc</code> = triple augmentation (3 sc dans la même maille)</div>
+        <div><code>dec</code> = diminution (2 mailles serrées ensemble)</div>
+        <div><code>ch</code> = maille en l’air (ml)</div>
+        <div><code>sl st</code> = maille coulée</div>
+        <div><code>hdc</code> = demi-bride</div>
+        <div><code>sk</code> / skip = sauter une maille</div>
+        <div><code>st(s)</code> = maille(s)</div>
+        <div><code>back loop</code> = brin arrière uniquement</div>
+        <div>magic circle = cercle magique</div>
+        <div>Turn = tourner le travail</div>
+        <div>Join = joindre (maille coulée)</div>
+        <div>Fasten off = couper le fil et rabattre</div>
+        <div>Stuff = rembourrer</div>
+        <div>whip stitch = point de surjet</div>
+        <div>mattress stitch = point de matelas</div>
+        <div>standing sc = maille serrée « debout »</div>
+      </div>
+    </details>
+
+    <details class="info">
+      <summary>Notes du patron</summary>
+      <div class="notes">
+        <ul>
+          <li>Les pièces se travaillent en tours continus, en tours joints ou en rangs, comme indiqué dans chaque section.</li>
+          <li>Pense à nouer le cercle magique avant de rentrer les fils.</li>
+          <li>Tu peux prendre un crochet plus petit pour un tricot plus serré.</li>
+          <li>Les abréviations du patron restent en anglais, comme dans l’original.</li>
+          <li>Un <span class="asterisk">*</span> à côté d’un compte signifie que le nombre a été calculé d’après l’instruction, car le patron ne le mettait pas entre parenthèses.</li>
+        </ul>
+      </div>
+    </details>
+
+    <div id="parts"></div>
+
+    <footer class="credit">
+      Patron gratuit de ChiWei —
+      <a href="https://1dogwoof.com/baby-penguin-amigurumi-toy-free-crochet-pattern/" target="_blank" rel="noopener">One Dog Woof</a>.
+      Tracker personnel, à usage privé. Les textes d’instructions sont ceux du patron original.
+    </footer>
+  </div>
+
+  <script id="pattern-data" type="application/json">
+{
+  "source": "https://1dogwoof.com/baby-penguin-amigurumi-toy-free-crochet-pattern/",
+  "sourceName": "Baby Penguin Amigurumi Toy Crochet Pattern — One Dog Woof (ChiWei)",
+  "storageKey": "penguin-crochet-tracker-v1",
+  "parts": [
+    {
+      "id": "body",
+      "name": "Corps",
+      "nameEn": "BODY",
+      "yarn": "GRAY (gris)",
+      "method": "Tours continus (continuous rounds)",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "Work 6 sc into a magic circle. (6)",
+          "stitches": 6,
+          "kind": "round",
+          "id": "body-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "Work 2 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "body-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "Work [3 sc, tr inc] 3x. (18)",
+          "stitches": 18,
+          "kind": "round",
+          "id": "body-3"
+        },
+        {
+          "label": "Tour 4",
+          "instruction": "Work [5 sc, tr inc] 3x. (24)",
+          "stitches": 24,
+          "kind": "round",
+          "id": "body-4"
+        },
+        {
+          "label": "Tour 5",
+          "instruction": "Work [7 sc, tr inc] 3x. (30)",
+          "stitches": 30,
+          "kind": "round",
+          "id": "body-5"
+        },
+        {
+          "label": "Tour 6",
+          "instruction": "Work [8 sc, tr inc, 1 sc] 3x. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "body-6"
+        },
+        {
+          "label": "Tour 7",
+          "instruction": "Work [9 sc, tr inc, 2 sc] 3x. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "body-7"
+        },
+        {
+          "label": "Tour 8",
+          "instruction": "Work [10 sc, tr inc, 3 sc] 3x. (48)",
+          "stitches": 48,
+          "kind": "round",
+          "id": "body-8"
+        },
+        {
+          "label": "Tour 9",
+          "instruction": "Work 1 sc in each st around. (48)",
+          "stitches": 48,
+          "kind": "round",
+          "id": "body-9"
+        },
+        {
+          "label": "Tour 10",
+          "instruction": "Work [7 sc, inc] 6x. (54)",
+          "stitches": 54,
+          "kind": "round",
+          "id": "body-10"
+        },
+        {
+          "label": "Tour 11",
+          "instruction": "Work 1 sc in each st around. (54)",
+          "stitches": 54,
+          "kind": "round",
+          "id": "body-11"
+        },
+        {
+          "label": "Tour 12",
+          "instruction": "Work 18 sc, inc, 5 sc, inc, 29 sc. (56)",
+          "stitches": 56,
+          "kind": "round",
+          "id": "body-12"
+        },
+        {
+          "label": "Tour 13",
+          "instruction": "Work 1 sc in each st around. (56)",
+          "stitches": 56,
+          "kind": "round",
+          "id": "body-13"
+        },
+        {
+          "label": "Tour 14",
+          "instruction": "Work 50 sc, dec, dec, 2 sc. (54)",
+          "stitches": 54,
+          "kind": "round",
+          "id": "body-14"
+        },
+        {
+          "label": "Tour 15",
+          "instruction": "Round 1 sc in each st around. (54)",
+          "stitches": 54,
+          "kind": "round",
+          "note": "Texte du patron : « Round 1 sc… ». Il s’agit clairement de « Work 1 sc… », comme aux autres tours unis.",
+          "id": "body-15"
+        },
+        {
+          "label": "Tour 16",
+          "instruction": "Round 1 sc in each st around. (54)",
+          "stitches": 54,
+          "kind": "round",
+          "note": "Texte du patron : « Round 1 sc… ». Il s’agit clairement de « Work 1 sc… », comme aux autres tours unis.",
+          "id": "body-16"
+        },
+        {
+          "label": "Tour 17",
+          "instruction": "Work [7 sc, dec] 6x. (48)",
+          "stitches": 48,
+          "kind": "round",
+          "id": "body-17"
+        },
+        {
+          "label": "Tour 18",
+          "instruction": "Work 1 sc in each st around. (48)",
+          "stitches": 48,
+          "kind": "round",
+          "id": "body-18"
+        },
+        {
+          "label": "Tour 19",
+          "instruction": "Work 1 sc in each st around. (48)",
+          "stitches": 48,
+          "kind": "round",
+          "id": "body-19"
+        },
+        {
+          "label": "Tour 20",
+          "instruction": "Work [6 sc, dec] 6x. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "body-20"
+        },
+        {
+          "label": "Tour 21",
+          "instruction": "Work 1 sc in each st around. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "body-21"
+        },
+        {
+          "label": "Tour 22",
+          "instruction": "Work 1 sc in each st around. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "body-22"
+        },
+        {
+          "label": "Tour 23",
+          "instruction": "Work [5 sc, dec] 6x. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "body-23"
+        },
+        {
+          "label": "Tour 24",
+          "instruction": "Work 1 sc in each st around. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "body-24"
+        },
+        {
+          "label": "Tour 25",
+          "instruction": "Work 1 sc in each st around. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "body-25"
+        },
+        {
+          "label": "Tour 26",
+          "instruction": "Work [4 sc, dec] 6x. (30)",
+          "stitches": 30,
+          "kind": "round",
+          "id": "body-26"
+        },
+        {
+          "label": "Tour 27",
+          "instruction": "Work 1 sc in each st around. (30)",
+          "stitches": 30,
+          "kind": "round",
+          "id": "body-27"
+        },
+        {
+          "label": "Marqueur",
+          "instruction": "Add stitch marker on last st to indicate the back of the body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "body-28"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off, weave in ends.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "body-29"
+        },
+        {
+          "label": "Rembourrer",
+          "instruction": "Stuff the body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "body-30"
+        }
+      ]
+    },
+    {
+      "id": "head",
+      "name": "Tête",
+      "nameEn": "HEAD",
+      "yarn": "GRAY (gris) et BLACK (noir)",
+      "method": "Tours continus (continuous rounds)",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "BLACK- Work 6 sc into a magic circle. (6)",
+          "stitches": 6,
+          "kind": "round",
+          "id": "head-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "BLACK- Work 2 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "head-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "BLACK- Work [1 sc, inc] 6x. (18)",
+          "stitches": 18,
+          "kind": "round",
+          "id": "head-3"
+        },
+        {
+          "label": "Tour 4",
+          "instruction": "BLACK- Work [2 sc, inc] 6x. (24)",
+          "stitches": 24,
+          "kind": "round",
+          "id": "head-4"
+        },
+        {
+          "label": "Tour 5",
+          "instruction": "GRAY- Work 3 sc. BLACK- Work [inc, 3 sc] 4x, inc, 1 sc. GRAY- Work 2 sc, inc. (30)",
+          "stitches": 30,
+          "kind": "round",
+          "id": "head-5"
+        },
+        {
+          "label": "Tour 6",
+          "instruction": "GRAY- Work 5 sc. BLACK- Work 19 sc. GRAY- Work 6 sc. (30)",
+          "stitches": 30,
+          "kind": "round",
+          "id": "head-6"
+        },
+        {
+          "label": "Tour 7",
+          "instruction": "GRAY- Work 4 sc, inc. BLACK- Work [4 sc, inc] 3x, 4 sc. GRAY- Work inc, 4 sc, inc. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "head-7"
+        },
+        {
+          "label": "Tour 8",
+          "instruction": "GRAY- Work 6 sc. BLACK- Work 22 sc. GRAY- 8 sc. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "head-8"
+        },
+        {
+          "label": "Tour 9",
+          "instruction": "GRAY- Work 5 sc, inc. BLACK- [5 sc, inc] 3x, 4 sc. GRAY- Work 1 sc, inc, 5 sc, inc. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "head-9"
+        },
+        {
+          "label": "Tour 10",
+          "instruction": "GRAY- Work 7 sc. BLACK- Work 25 sc. GRAY- Work 10 sc. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "head-10"
+        },
+        {
+          "label": "Tour 11",
+          "instruction": "GRAY- Work 7 sc. BLACK- Work 25 sc. GRAY- Work 10 sc. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "head-11"
+        },
+        {
+          "label": "Tour 12",
+          "instruction": "GRAY- Work 7 sc. BLACK- Work 25 sc. GRAY- Work 10 sc. (42)",
+          "stitches": 42,
+          "kind": "round",
+          "id": "head-12"
+        },
+        {
+          "label": "Tour 13",
+          "instruction": "GRAY- Work 5 sc, dec. BLACK- [5 sc, dec] 3x, 4 sc. GRAY- Work 1 sc, dec, 5 sc, dec. (36)",
+          "stitches": 36,
+          "kind": "round",
+          "id": "head-13"
+        },
+        {
+          "label": "Tour 14",
+          "instruction": "GRAY- Work 4 sc, dec. BLACK- [4 sc, dec] 3x, 4 sc. GRAY- Work dec, 4 sc, dec. (30)",
+          "stitches": 30,
+          "kind": "round",
+          "id": "head-14"
+        },
+        {
+          "label": "Rabattre le gris",
+          "instruction": "Fasten off the GRAY, leaving a long tail for sewing to the body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "head-15"
+        },
+        {
+          "label": "Sécuriser le noir",
+          "instruction": "Secure the BLACK end.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "head-16"
+        }
+      ]
+    },
+    {
+      "id": "face",
+      "name": "Visage",
+      "nameEn": "FACE",
+      "yarn": "WHITE (blanc)",
+      "method": "Rangs aller-retour (worked in rows). Après le rang 3, on forme une pastille d’œil, puis on répète les rangs 4-9 de l’autre côté.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Rang 1",
+          "instruction": "(Leave a long tail for attaching to the head) Ch 16. Turn.",
+          "stitches": 16,
+          "kind": "row",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "face-1"
+        },
+        {
+          "label": "Rang 2",
+          "instruction": "Starting from the 2nd chain from hook, work 1 sc in each ch across. Turn. (15)",
+          "stitches": 15,
+          "kind": "row",
+          "id": "face-2"
+        },
+        {
+          "label": "Rang 3",
+          "instruction": "Ch 1. Work inc, 13 sc, inc. Turn. (17)",
+          "stitches": 17,
+          "kind": "row",
+          "id": "face-3"
+        },
+        {
+          "label": "Pastille 1 — Rang 4",
+          "instruction": "*Row 4: (should be working from the outer edge inwards) Ch 1. Work 7 sc. Turn. (7)",
+          "stitches": 7,
+          "kind": "row",
+          "id": "face-4"
+        },
+        {
+          "label": "Pastille 1 — Rang 5",
+          "instruction": "Ch 1. Work inc, 6 sc. Turn. (8)",
+          "stitches": 8,
+          "kind": "row",
+          "id": "face-5"
+        },
+        {
+          "label": "Pastille 1 — Rang 6",
+          "instruction": "Ch 1. Work 6 sc, dec. Turn. (7)",
+          "stitches": 7,
+          "kind": "row",
+          "id": "face-6"
+        },
+        {
+          "label": "Pastille 1 — Rang 7",
+          "instruction": "Ch 1. Skip 1. Starting with the next st, work 6 sc. Turn. (6)",
+          "stitches": 6,
+          "kind": "row",
+          "id": "face-7"
+        },
+        {
+          "label": "Pastille 1 — Rang 8",
+          "instruction": "Ch 1. Skip 1. Starting with the next st, work 5 sc. Turn. (5)",
+          "stitches": 5,
+          "kind": "row",
+          "id": "face-8"
+        },
+        {
+          "label": "Pastille 1 — Rang 9",
+          "instruction": "Do not work a chain. Work 3 hdc in 3rd st. Sl st in last st.",
+          "stitches": null,
+          "kind": "row",
+          "note": "Pas de nombre entre parenthèses. On forme le coin de la pastille (3 hdc + 1 sl st) : le compte de mailles n’est pas univoque, donc il n’est pas inclus dans le total.",
+          "id": "face-9"
+        },
+        {
+          "label": "Pastille 1 — Rabattre",
+          "instruction": "Fasten off and weave in ends.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "face-10"
+        },
+        {
+          "label": "Pastille 2 — Rang 4",
+          "instruction": "Ch 1. Work 7 sc. Turn. (7)",
+          "stitches": 7,
+          "kind": "row",
+          "note": "Reprendre les rangs 4-9 de l’autre côté, en commençant par une standing sc sur le bord extérieur après le rang 3.",
+          "id": "face-11"
+        },
+        {
+          "label": "Pastille 2 — Rang 5",
+          "instruction": "Ch 1. Work inc, 6 sc. Turn. (8)",
+          "stitches": 8,
+          "kind": "row",
+          "id": "face-12"
+        },
+        {
+          "label": "Pastille 2 — Rang 6",
+          "instruction": "Ch 1. Work 6 sc, dec. Turn. (7)",
+          "stitches": 7,
+          "kind": "row",
+          "id": "face-13"
+        },
+        {
+          "label": "Pastille 2 — Rang 7",
+          "instruction": "Ch 1. Skip 1. Starting with the next st, work 6 sc. Turn. (6)",
+          "stitches": 6,
+          "kind": "row",
+          "id": "face-14"
+        },
+        {
+          "label": "Pastille 2 — Rang 8",
+          "instruction": "Ch 1. Skip 1. Starting with the next st, work 5 sc. Turn. (5)",
+          "stitches": 5,
+          "kind": "row",
+          "id": "face-15"
+        },
+        {
+          "label": "Pastille 2 — Rang 9",
+          "instruction": "Do not work a chain. Work 3 hdc in 3rd st. Sl st in last st.",
+          "stitches": null,
+          "kind": "row",
+          "note": "Pas de nombre entre parenthèses. On forme le coin de la pastille (3 hdc + 1 sl st) : le compte de mailles n’est pas univoque, donc il n’est pas inclus dans le total.",
+          "id": "face-16"
+        },
+        {
+          "label": "Pastille 2 — Rabattre",
+          "instruction": "Fasten off and weave in ends.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "face-17"
+        }
+      ]
+    },
+    {
+      "id": "nose",
+      "name": "Bec",
+      "nameEn": "NOSE",
+      "yarn": "BLACK (noir)",
+      "method": "Tours joints (joined rounds)",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "(Leave a tail to close up the front of the nose) Ch 8. Join to first ch with sl st. (8)",
+          "stitches": 8,
+          "kind": "round",
+          "id": "nose-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "Ch 1. Work 1 sc in each st around. Join to first st with sl st. (8)",
+          "stitches": 8,
+          "kind": "round",
+          "id": "nose-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "Ch 1. Work 1 sc in each st around. Join to first st with sl st. (8)",
+          "stitches": 8,
+          "kind": "round",
+          "id": "nose-3"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off, leaving a tail to attach nose to head.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "nose-4"
+        },
+        {
+          "label": "Fermer l’avant",
+          "instruction": "Use the beginning tail to sew/close up the front of the nose and weave in ends.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "nose-5"
+        }
+      ]
+    },
+    {
+      "id": "foot-1",
+      "name": "Pied 1 (gauche)",
+      "nameEn": "FEET",
+      "yarn": "BLACK (noir)",
+      "method": "Tours joints (joined rounds). Le patron est au pluriel (FEET) et l’assemblage parle des deux pieds : fais-en deux.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "Work 6 sc into a magic circle. Join to first st with sl st. (6)",
+          "stitches": 6,
+          "kind": "round",
+          "id": "foot-1-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "Ch 1. Work 2 sc in each st around. Join to first st with sl st. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "foot-1-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "Ch 1. Work [3 sc, tr inc] 3x. Join to first st with sl st. (18)",
+          "stitches": 18,
+          "kind": "round",
+          "id": "foot-1-3"
+        },
+        {
+          "label": "Tour 4",
+          "instruction": "Ch 1. Work [5 sc, tr inc] 3x. Join to first st with sl st. (24)",
+          "stitches": 24,
+          "kind": "round",
+          "id": "foot-1-4"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off, leaving a tail to attach to body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "foot-1-5"
+        }
+      ]
+    },
+    {
+      "id": "foot-2",
+      "name": "Pied 2 (droit)",
+      "nameEn": "FEET",
+      "yarn": "BLACK (noir)",
+      "method": "Tours joints (joined rounds). Le patron est au pluriel (FEET) et l’assemblage parle des deux pieds : fais-en deux.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "Work 6 sc into a magic circle. Join to first st with sl st. (6)",
+          "stitches": 6,
+          "kind": "round",
+          "id": "foot-2-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "Ch 1. Work 2 sc in each st around. Join to first st with sl st. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "foot-2-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "Ch 1. Work [3 sc, tr inc] 3x. Join to first st with sl st. (18)",
+          "stitches": 18,
+          "kind": "round",
+          "id": "foot-2-3"
+        },
+        {
+          "label": "Tour 4",
+          "instruction": "Ch 1. Work [5 sc, tr inc] 3x. Join to first st with sl st. (24)",
+          "stitches": 24,
+          "kind": "round",
+          "id": "foot-2-4"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off, leaving a tail to attach to body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "foot-2-5"
+        }
+      ]
+    },
+    {
+      "id": "fin-1",
+      "name": "Nageoire 1 (gauche)",
+      "nameEn": "SIDE FIN",
+      "yarn": "GRAY (gris)",
+      "method": "Tours continus (continuous rounds). Le patron décrit une nageoire, et l’assemblage en place une de chaque côté : fais-en deux.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "Work 6 sc into a magic circle. (6)",
+          "stitches": 6,
+          "kind": "round",
+          "id": "fin-1-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "Work [1 sc, inc] 3x. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-1-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "Work [2 sc, inc] 3x. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-1-3"
+        },
+        {
+          "label": "Tour 4",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-1-4"
+        },
+        {
+          "label": "Tour 5",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-1-5"
+        },
+        {
+          "label": "Tour 6",
+          "instruction": "Work [3 sc, inc] 3x. (15)",
+          "stitches": 15,
+          "kind": "round",
+          "id": "fin-1-6"
+        },
+        {
+          "label": "Tour 7",
+          "instruction": "Work 1 sc in each st around. (15)",
+          "stitches": 15,
+          "kind": "round",
+          "id": "fin-1-7"
+        },
+        {
+          "label": "Tour 8",
+          "instruction": "Work 1 sc in each st around. (15)",
+          "stitches": 15,
+          "kind": "round",
+          "id": "fin-1-8"
+        },
+        {
+          "label": "Tour 9",
+          "instruction": "Work [3 sc, dec] 3x. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-1-9"
+        },
+        {
+          "label": "Tour 10",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-1-10"
+        },
+        {
+          "label": "Tour 11",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-1-11"
+        },
+        {
+          "label": "Tour 12",
+          "instruction": "Work [2 sc, dec] 3x. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-1-12"
+        },
+        {
+          "label": "Tour 13",
+          "instruction": "Work 1 sc in each st around. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-1-13"
+        },
+        {
+          "label": "Tour 14",
+          "instruction": "Work 1 sc in each st around. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-1-14"
+        },
+        {
+          "label": "Tour 15",
+          "instruction": "Work 1 sc in each st around. Ch 1. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "note": "Le « Ch 1 » du patron apparaît sur la plage Tours 13-15 ; il sert presque certainement à préparer la fermeture, donc il n’est indiqué qu’ici, au tour 15.",
+          "id": "fin-1-15"
+        },
+        {
+          "label": "Rembourrer",
+          "instruction": "Stuff lightly.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "fin-1-16"
+        },
+        {
+          "label": "Fermer la nageoire",
+          "instruction": "Squeeze round together to close the fin: Working through all 4 loops, work 4 sc across.",
+          "stitches": 4,
+          "kind": "finish",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "fin-1-17"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off, leaving a tail to attach to body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "fin-1-18"
+        }
+      ]
+    },
+    {
+      "id": "fin-2",
+      "name": "Nageoire 2 (droite)",
+      "nameEn": "SIDE FIN",
+      "yarn": "GRAY (gris)",
+      "method": "Tours continus (continuous rounds). Le patron décrit une nageoire, et l’assemblage en place une de chaque côté : fais-en deux.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Tour 1",
+          "instruction": "Work 6 sc into a magic circle. (6)",
+          "stitches": 6,
+          "kind": "round",
+          "id": "fin-2-1"
+        },
+        {
+          "label": "Tour 2",
+          "instruction": "Work [1 sc, inc] 3x. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-2-2"
+        },
+        {
+          "label": "Tour 3",
+          "instruction": "Work [2 sc, inc] 3x. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-2-3"
+        },
+        {
+          "label": "Tour 4",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-2-4"
+        },
+        {
+          "label": "Tour 5",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-2-5"
+        },
+        {
+          "label": "Tour 6",
+          "instruction": "Work [3 sc, inc] 3x. (15)",
+          "stitches": 15,
+          "kind": "round",
+          "id": "fin-2-6"
+        },
+        {
+          "label": "Tour 7",
+          "instruction": "Work 1 sc in each st around. (15)",
+          "stitches": 15,
+          "kind": "round",
+          "id": "fin-2-7"
+        },
+        {
+          "label": "Tour 8",
+          "instruction": "Work 1 sc in each st around. (15)",
+          "stitches": 15,
+          "kind": "round",
+          "id": "fin-2-8"
+        },
+        {
+          "label": "Tour 9",
+          "instruction": "Work [3 sc, dec] 3x. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-2-9"
+        },
+        {
+          "label": "Tour 10",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-2-10"
+        },
+        {
+          "label": "Tour 11",
+          "instruction": "Work 1 sc in each st around. (12)",
+          "stitches": 12,
+          "kind": "round",
+          "id": "fin-2-11"
+        },
+        {
+          "label": "Tour 12",
+          "instruction": "Work [2 sc, dec] 3x. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-2-12"
+        },
+        {
+          "label": "Tour 13",
+          "instruction": "Work 1 sc in each st around. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-2-13"
+        },
+        {
+          "label": "Tour 14",
+          "instruction": "Work 1 sc in each st around. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "id": "fin-2-14"
+        },
+        {
+          "label": "Tour 15",
+          "instruction": "Work 1 sc in each st around. Ch 1. (9)",
+          "stitches": 9,
+          "kind": "round",
+          "note": "Le « Ch 1 » du patron apparaît sur la plage Tours 13-15 ; il sert presque certainement à préparer la fermeture, donc il n’est indiqué qu’ici, au tour 15.",
+          "id": "fin-2-15"
+        },
+        {
+          "label": "Rembourrer",
+          "instruction": "Stuff lightly.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "fin-2-16"
+        },
+        {
+          "label": "Fermer la nageoire",
+          "instruction": "Squeeze round together to close the fin: Working through all 4 loops, work 4 sc across.",
+          "stitches": 4,
+          "kind": "finish",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "fin-2-17"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off, leaving a tail to attach to body.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "fin-2-18"
+        }
+      ]
+    },
+    {
+      "id": "assembly",
+      "name": "Assemblage",
+      "nameEn": "ASSEMBLY",
+      "yarn": "",
+      "method": "Étapes de montage, sans compte de mailles.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Visage → tête : positionner",
+          "instruction": "Position the face centered on the black part of the head, with the bottom of the face lined up with the bottom of the head. Use clips or stitch markers to hold in place if necessary.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-1"
+        },
+        {
+          "label": "Visage → tête : coudre",
+          "instruction": "Sew the face to the head using a whip stitch.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-2"
+        },
+        {
+          "label": "Coudre le bec",
+          "instruction": "Once the face is secured to the head, sew the nose directly to the black part of the head, in between the two white eye patches. You can create a round or oblong nose based on how you sew it to the head. Do not stuff the nose.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-3"
+        },
+        {
+          "label": "Poser les yeux de sécurité",
+          "instruction": "Attach the safety eyes between Rows 5 and 6 of the face, approximately 3 stitches in from the inside edge of the eye patch. The eyes are positioned slightly higher than the nose.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-4"
+        },
+        {
+          "label": "Tête → corps : repérer le devant",
+          "instruction": "The stitch marker added at the end of the BODY section indicates the back of the body, so the front of the body is the side of the triangle opposite the stitch marker.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-5"
+        },
+        {
+          "label": "Tête → corps : aligner",
+          "instruction": "Align the front of the head with the front of the body.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-6"
+        },
+        {
+          "label": "Tête → corps : coudre",
+          "instruction": "Sew the head to the body using the mattress stitch, stuffing the head before closing the seam.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-7"
+        },
+        {
+          "label": "Nageoires : aligner",
+          "instruction": "Align the fins on either side of the body, one row down from where the head joins the body.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-8"
+        },
+        {
+          "label": "Nageoires : coudre",
+          "instruction": "Sew the fin to the body.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-9"
+        },
+        {
+          "label": "Pieds : positionner",
+          "instruction": "Position each feet so that the back corner of the triangle (where the join/tail is) is lined up approximately on Round 3 of the body, with both feet pointing forwards. (Figure 3)",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-10"
+        },
+        {
+          "label": "Pieds : coudre",
+          "instruction": "Sew the feet to the body.",
+          "stitches": 0,
+          "kind": "assembly",
+          "id": "assembly-11"
+        }
+      ]
+    },
+    {
+      "id": "scarf",
+      "name": "Écharpe",
+      "nameEn": "SCARF",
+      "yarn": "Red (rouge)",
+      "method": "Rangs aller-retour (worked in rows). Make sure to keep the slip stitches loose !",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Rang 1",
+          "instruction": "Ch 119. Turn.",
+          "stitches": 119,
+          "kind": "row",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "scarf-1"
+        },
+        {
+          "label": "Rang 2",
+          "instruction": "Starting from the 2nd ch from hook, work 1 sl st in each ch across. Turn.",
+          "stitches": 118,
+          "kind": "row",
+          "computed": true,
+          "note": "À partir de la 2e chaînette : 118 mailles coulées. Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "scarf-2"
+        },
+        {
+          "label": "Rang 3",
+          "instruction": "Ch 1. Work 1 sl st into the back loop of each st across. Turn.",
+          "stitches": 118,
+          "kind": "row",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "scarf-3"
+        },
+        {
+          "label": "Rang 4",
+          "instruction": "Ch 1. Work 1 sl st into the back loop of each st across. Turn.",
+          "stitches": 118,
+          "kind": "row",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "scarf-4"
+        },
+        {
+          "label": "Rang 5",
+          "instruction": "Ch 1. Work 1 sl st into the back loop of each st across. Turn.",
+          "stitches": 118,
+          "kind": "row",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "scarf-5"
+        },
+        {
+          "label": "Rang 6",
+          "instruction": "Ch 1. Work 1 sl st into the back loop of each st across.",
+          "stitches": 118,
+          "kind": "row",
+          "computed": true,
+          "note": "Nombre calculé d’après l’instruction (non indiqué entre parenthèses dans le patron).",
+          "id": "scarf-6"
+        },
+        {
+          "label": "Rabattre",
+          "instruction": "Fasten off.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "scarf-7"
+        },
+        {
+          "label": "Franges",
+          "instruction": "For the fringe, cut 18 lengths of yarn, each approximately 8 inches in length. Holding 3 lengths of yarn together for each set of fringe, knot 3 sets on each end of the scarf.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "scarf-8"
+        },
+        {
+          "label": "Égaliser",
+          "instruction": "After tying, cut ends evenly.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "scarf-9"
+        }
+      ]
+    },
+    {
+      "id": "optional",
+      "name": "Touche finale",
+      "nameEn": "OPTIONAL",
+      "yarn": "",
+      "method": "Optionnel, pour un air tout juste rentré de la neige.",
+      "emoji": "●",
+      "steps": [
+        {
+          "label": "Blush sur les joues",
+          "instruction": "Use a small paintbrush to add a bit of blush (blush or lipstick works!) below the eyes.",
+          "stitches": 0,
+          "kind": "finish",
+          "id": "optional-1"
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <script>
+  (function (global) {
+    "use strict";
+
+    var CIRC = 2 * Math.PI * 54; // 339.292
+
+    function loadData() {
+      if (global.__PENGUIN_DATA__) return global.__PENGUIN_DATA__;
+      var el = global.document && document.getElementById("pattern-data");
+      return JSON.parse(el.textContent);
+    }
+
+    function allSteps(data) {
+      var list = [];
+      data.parts.forEach(function (part) {
+        part.steps.forEach(function (step) {
+          list.push({ part: part, step: step });
+        });
+      });
+      return list;
+    }
+
+    function stitchValue(step) {
+      return typeof step.stitches === "number" ? step.stitches : 0;
+    }
+
+    function computeProgress(data, checked) {
+      var totalSt = 0, doneSt = 0, totalSteps = 0, doneSteps = 0;
+      var perPart = {};
+      data.parts.forEach(function (part) {
+        var p = { totalSt: 0, doneSt: 0, totalSteps: 0, doneSteps: 0 };
+        part.steps.forEach(function (step) {
+          var st = stitchValue(step);
+          p.totalSt += st;
+          p.totalSteps += 1;
+          if (checked[step.id]) {
+            p.doneSt += st;
+            p.doneSteps += 1;
+          }
+        });
+        perPart[part.id] = p;
+        totalSt += p.totalSt;
+        doneSt += p.doneSt;
+        totalSteps += p.totalSteps;
+        doneSteps += p.doneSteps;
+      });
+      var leftSt = totalSt - doneSt;
+      var pctNum = 0;
+      var pctLabel = "0%";
+      if (totalSt > 0) {
+        if (doneSt <= 0) {
+          pctNum = 0;
+          pctLabel = "0%";
+        } else if (doneSt >= totalSt) {
+          pctNum = 100;
+          pctLabel = "100%";
+        } else {
+          var raw = (doneSt / totalSt) * 100;
+          pctNum = raw;
+          if (raw < 1) pctLabel = "<1%";
+          else if (Math.round(raw) >= 100) pctLabel = "99%";
+          else pctLabel = Math.round(raw) + "%";
+        }
+      }
+      return {
+        totalSt: totalSt,
+        doneSt: doneSt,
+        leftSt: leftSt,
+        pct: pctNum,
+        pctLabel: pctLabel,
+        totalSteps: totalSteps,
+        doneSteps: doneSteps,
+        perPart: perPart
+      };
+    }
+
+    function firstUnchecked(data, checked) {
+      var list = allSteps(data);
+      for (var i = 0; i < list.length; i++) {
+        if (!checked[list[i].step.id]) return list[i];
+      }
+      return null;
+    }
+
+    var api = {
+      loadData: loadData,
+      computeProgress: computeProgress,
+      firstUnchecked: firstUnchecked,
+      stitchValue: stitchValue,
+      CIRC: CIRC
+    };
+    global.PenguinTracker = api;
+
+    if (typeof document === "undefined") return;
+
+    var data = loadData();
+    var checked = {};
+
+    function readStore() {
+      try {
+        var raw = localStorage.getItem(data.storageKey);
+        if (!raw) return {};
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          var obj = {};
+          parsed.forEach(function (id) { obj[id] = true; });
+          return obj;
+        }
+        return parsed && typeof parsed === "object" ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function writeStore() {
+      try {
+        localStorage.setItem(data.storageKey, JSON.stringify(checked));
+      } catch (e) {}
+    }
+
+    function esc(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderParts() {
+      var root = document.getElementById("parts");
+      var html = "";
+      data.parts.forEach(function (part) {
+        html += '<details class="part" open data-part="' + esc(part.id) + '">';
+        html += '<summary class="part-head">';
+        html += '<div><h2>' + esc(part.name) + '</h2>';
+        html += '<div class="part-meta">' + esc(part.nameEn);
+        if (part.yarn) html += " · " + esc(part.yarn);
+        html += '</div>';
+        if (part.method) html += '<div class="part-meta">' + esc(part.method) + '</div>';
+        html += '</div>';
+        html += '<div class="mini"><div class="mini-bar" id="bar-' + esc(part.id) + '"><i></i></div>';
+        html += '<small id="mini-' + esc(part.id) + '"></small></div>';
+        html += '</summary>';
+        html += '<div class="part-body">';
+        part.steps.forEach(function (step) {
+          var countHtml;
+          if (typeof step.stitches === "number" && step.stitches > 0) {
+            countHtml = '<span class="count">' + step.stitches + (step.computed ? '<span class="asterisk">*</span>' : "") + '</span>';
+          } else if (step.stitches === 0) {
+            countHtml = '<span class="count none">—</span>';
+          } else {
+            countHtml = '<span class="count none">n.c.</span>';
+          }
+          html += '<label class="step" id="item-' + esc(step.id) + '" data-step="' + esc(step.id) + '">';
+          html += '<input type="checkbox" data-id="' + esc(step.id) + '" />';
+          html += '<div class="step-content"><div class="step-top">';
+          html += '<span class="step-label">' + esc(step.label) + ' <span class="badge-next">À faire</span></span>';
+          html += countHtml + '</div>';
+          html += '<div class="instruction">' + esc(step.instruction) + '</div>';
+          if (step.note) html += '<div class="hint">' + esc(step.note) + '</div>';
+          html += '</div></label>';
+        });
+        html += '</div></details>';
+      });
+      root.innerHTML = html;
+    }
+
+    function updateUI() {
+      var prog = computeProgress(data, checked);
+      document.getElementById("pct").textContent = prog.pctLabel;
+      document.getElementById("doneSt").textContent = prog.doneSt.toLocaleString("fr-CH");
+      document.getElementById("leftSt").textContent = prog.leftSt.toLocaleString("fr-CH");
+      document.getElementById("totalSt").textContent = prog.totalSt.toLocaleString("fr-CH");
+
+      var ring = document.getElementById("ringFg");
+      var offset = CIRC * (1 - (prog.totalSt ? prog.doneSt / prog.totalSt : 0));
+      ring.style.strokeDasharray = String(CIRC);
+      ring.style.strokeDashoffset = String(offset);
+
+      var next = firstUnchecked(data, checked);
+      var btn = document.getElementById("btnNext");
+      var title = document.getElementById("statusTitle");
+      var celeb = document.getElementById("celebrate");
+      if (!next) {
+        title.textContent = "Pingouin terminé !";
+        btn.textContent = "Tout est coché ✓";
+        btn.disabled = true;
+        celeb.classList.add("show");
+      } else {
+        title.textContent = prog.doneSteps === 0
+          ? "C’est parti !"
+          : prog.doneSteps + " / " + prog.totalSteps + " étapes";
+        btn.textContent = "Prochain rang ↓";
+        btn.disabled = false;
+        celeb.classList.remove("show");
+      }
+
+      data.parts.forEach(function (part) {
+        var p = prog.perPart[part.id];
+        var bar = document.getElementById("bar-" + part.id);
+        var mini = document.getElementById("mini-" + part.id);
+        var ratio = p.totalSteps ? p.doneSteps / p.totalSteps : 0;
+        bar.querySelector("i").style.width = (ratio * 100) + "%";
+        bar.classList.toggle("done", p.doneSteps === p.totalSteps && p.totalSteps > 0);
+        if (p.totalSt) {
+          mini.textContent = p.doneSteps + "/" + p.totalSteps + " · " + p.doneSt + "/" + p.totalSt + " m.";
+        } else {
+          mini.textContent = p.doneSteps + "/" + p.totalSteps + " étapes";
+        }
+      });
+
+      document.querySelectorAll(".step").forEach(function (el) {
+        var id = el.getAttribute("data-step");
+        var isDone = !!checked[id];
+        var box = el.querySelector("input[type=checkbox]");
+        box.checked = isDone;
+        el.classList.toggle("done", isDone);
+        el.classList.toggle("next", next && next.step.id === id);
+      });
+    }
+
+    function onToggle(id, value) {
+      if (value) checked[id] = true;
+      else delete checked[id];
+      writeStore();
+      updateUI();
+    }
+
+    function scrollToNext() {
+      var next = firstUnchecked(data, checked);
+      if (!next) return;
+      var el = document.getElementById("item-" + next.step.id);
+      if (!el) return;
+      var details = el.closest("details");
+      if (details) details.open = true;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    renderParts();
+    checked = readStore();
+    updateUI();
+
+    document.getElementById("parts").addEventListener("change", function (ev) {
+      var t = ev.target;
+      if (t && t.matches("input[data-id]")) {
+        onToggle(t.getAttribute("data-id"), t.checked);
+      }
+    });
+
+    document.getElementById("btnNext").addEventListener("click", scrollToNext);
+    document.getElementById("btnReset").addEventListener("click", function () {
+      if (confirm("Effacer toute la progression ? Cette action est définitive.")) {
+        checked = {};
+        writeStore();
+        updateUI();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  })(typeof window !== "undefined" ? window : globalThis);
+  </script>
+</body>
+</html>
