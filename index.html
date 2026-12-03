@@ -36,7 +36,7 @@
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     button, a, label, .step, input, summary { touch-action: manipulation; }
-    .step { scroll-margin-top: 210px; }
+    .step { scroll-margin-top: 236px; }
     body {
       margin: 0;
       font-family: "Avenir Next", "Segoe UI", "Trebuchet MS", "Nunito", system-ui, sans-serif;
@@ -406,6 +406,30 @@
       padding: 18px 8px 0;
     }
     .asterisk { color: var(--blue-deep); font-weight: 700; }
+    .sync-status {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #c9b8b0;
+      flex: 0 0 7px;
+    }
+    .sync-status.ok .sync-dot { background: var(--mint-deep); }
+    .sync-status.pending .sync-dot {
+      background: #d3a84b;
+      box-shadow: 0 0 0 3px rgba(211, 168, 75, 0.18);
+    }
+    .sync-status.off .sync-dot { background: #c9b8b0; }
+    .sync-status.err .sync-dot { background: var(--danger); }
   </style>
 </head>
 <body>
@@ -430,7 +454,7 @@
       </svg>
       <div>
         <h1>Bébé pingouin</h1>
-        <p>Coche chaque rang au fur et à mesure. Ta progression reste enregistrée sur cet appareil, même hors ligne.</p>
+        <p>Coche chaque rang au fur et à mesure. Ta progression est synchronisée entre tes appareils, et reste aussi enregistrée hors ligne.</p>
       </div>
     </header>
 
@@ -466,6 +490,10 @@
         </div>
       </div>
       <div class="celebrate" id="celebrate">Bravo ! Ton pingouin est terminé 🐧❄️</div>
+      <div class="sync-status pending" id="syncStatus" role="status">
+        <span class="sync-dot" aria-hidden="true"></span>
+        <span id="syncLabel">Synchronisation…</span>
+      </div>
     </section>
 
     <details class="info">
@@ -1687,12 +1715,141 @@
       return null;
     }
 
+    var SYNC = {
+      url: "https://jsonstorage.com/5kertV5HyfHuWa",
+      key: "bBSwnoBt2SvUl5x-GKbPw7h5YBGXCFB4",
+      debounceMs: 700,
+      heartbeatMs: 24 * 60 * 60 * 1000
+    };
+
+    function tickCount(checked) {
+      var n = 0;
+      if (!checked) return 0;
+      Object.keys(checked).forEach(function (k) {
+        if (checked[k]) n += 1;
+      });
+      return n;
+    }
+
+    function cloneChecked(checked) {
+      var out = {};
+      if (!checked) return out;
+      Object.keys(checked).forEach(function (k) {
+        if (checked[k]) out[k] = true;
+      });
+      return out;
+    }
+
+    function makeState(checked, updatedAt) {
+      return {
+        v: 1,
+        updatedAt: typeof updatedAt === "number" && isFinite(updatedAt) ? updatedAt : 0,
+        checked: cloneChecked(checked)
+      };
+    }
+
+    function parseState(raw) {
+      if (raw == null || raw === "") return makeState({}, 0);
+      var parsed = raw;
+      if (typeof raw === "string") {
+        try { parsed = JSON.parse(raw); }
+        catch (e) { return makeState({}, 0); }
+      }
+      if (Array.isArray(parsed)) {
+        var fromArr = {};
+        parsed.forEach(function (id) { fromArr[id] = true; });
+        return makeState(fromArr, 0);
+      }
+      if (!parsed || typeof parsed !== "object") return makeState({}, 0);
+      if (parsed.checked && typeof parsed.checked === "object" && !Array.isArray(parsed.checked)) {
+        return makeState(parsed.checked, typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0);
+      }
+      if (parsed.v == null && parsed.updatedAt == null && parsed.checked == null) {
+        return makeState(parsed, 0);
+      }
+      return makeState(parsed.checked || {}, typeof parsed.updatedAt === "number" ? parsed.updatedAt : 0);
+    }
+
+    function serializeState(state) {
+      return JSON.stringify({
+        v: 1,
+        updatedAt: state.updatedAt || 0,
+        checked: cloneChecked(state.checked),
+        source: "penguin-crochet-tracker"
+      });
+    }
+
+    function isEmptyState(state) {
+      return !state || tickCount(state.checked) === 0;
+    }
+
+    function checkedEqual(a, b) {
+      var ca = cloneChecked(a);
+      var cb = cloneChecked(b);
+      var keys = {};
+      Object.keys(ca).forEach(function (k) { keys[k] = true; });
+      Object.keys(cb).forEach(function (k) { keys[k] = true; });
+      return Object.keys(keys).every(function (k) { return !!ca[k] === !!cb[k]; });
+    }
+
+    function mergeStates(local, remote) {
+      var loc = local ? parseState(local) : makeState({}, 0);
+      if (!remote) {
+        return {
+          state: loc,
+          source: "local",
+          shouldPush: !isEmptyState(loc),
+          reason: "no-remote"
+        };
+      }
+      var rem = parseState(remote);
+      var localEmpty = isEmptyState(loc);
+      var remoteEmpty = isEmptyState(rem);
+
+      if (!localEmpty && remoteEmpty) {
+        return { state: loc, source: "local", shouldPush: true, reason: "migrate" };
+      }
+      if (localEmpty && !remoteEmpty) {
+        return { state: rem, source: "remote", shouldPush: false, reason: "pull" };
+      }
+      if (localEmpty && remoteEmpty) {
+        var emptyWinner = rem.updatedAt >= loc.updatedAt ? rem : loc;
+        return {
+          state: emptyWinner,
+          source: rem.updatedAt >= loc.updatedAt ? "remote" : "local",
+          shouldPush: false,
+          reason: "empty"
+        };
+      }
+      if (loc.updatedAt > rem.updatedAt) {
+        return { state: loc, source: "local", shouldPush: true, reason: "newer-local" };
+      }
+      if (rem.updatedAt > loc.updatedAt) {
+        return { state: rem, source: "remote", shouldPush: false, reason: "newer-remote" };
+      }
+      return {
+        state: loc,
+        source: "local",
+        shouldPush: !checkedEqual(loc.checked, rem.checked),
+        reason: "tie"
+      };
+    }
+
     var api = {
       loadData: loadData,
       computeProgress: computeProgress,
       firstUnchecked: firstUnchecked,
       stitchValue: stitchValue,
-      CIRC: CIRC
+      CIRC: CIRC,
+      SYNC: SYNC,
+      tickCount: tickCount,
+      cloneChecked: cloneChecked,
+      makeState: makeState,
+      parseState: parseState,
+      serializeState: serializeState,
+      isEmptyState: isEmptyState,
+      checkedEqual: checkedEqual,
+      mergeStates: mergeStates
     };
     global.PenguinTracker = api;
 
@@ -1700,27 +1857,148 @@
 
     var data = loadData();
     var checked = {};
+    var updatedAt = 0;
+    var syncTimer = null;
+    var pushChain = Promise.resolve();
+    var lastPushAt = 0;
+    var applyingRemote = false;
+
+    function currentState() {
+      return makeState(checked, updatedAt);
+    }
+
+    function applyState(state, opts) {
+      checked = cloneChecked(state && state.checked);
+      updatedAt = state && typeof state.updatedAt === "number" ? state.updatedAt : 0;
+      writeLocal();
+      if (!opts || opts.updateUI !== false) updateUI();
+    }
 
     function readStore() {
       try {
-        var raw = localStorage.getItem(data.storageKey);
-        if (!raw) return {};
-        var parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          var obj = {};
-          parsed.forEach(function (id) { obj[id] = true; });
-          return obj;
-        }
-        return parsed && typeof parsed === "object" ? parsed : {};
+        return parseState(localStorage.getItem(data.storageKey));
       } catch (e) {
-        return {};
+        return makeState({}, 0);
       }
     }
 
-    function writeStore() {
+    function writeLocal() {
       try {
-        localStorage.setItem(data.storageKey, JSON.stringify(checked));
+        localStorage.setItem(data.storageKey, serializeState(currentState()));
       } catch (e) {}
+    }
+
+    function setSyncStatus(kind, label) {
+      var el = document.getElementById("syncStatus");
+      var text = document.getElementById("syncLabel");
+      if (!el || !text) return;
+      el.className = "sync-status " + kind;
+      text.textContent = label;
+    }
+
+    function isOnline() {
+      return !global.navigator || navigator.onLine !== false;
+    }
+
+    function fetchRemote() {
+      var url = SYNC.url + (SYNC.url.indexOf("?") >= 0 ? "&" : "?") + "t=" + Date.now();
+      return fetch(url, {
+        method: "GET",
+        cache: "no-store",
+        headers: { "Accept": "application/json" }
+      }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      }).then(function (json) {
+        return parseState(json);
+      });
+    }
+
+    function pushRemote(state) {
+      var payload = state || currentState();
+      if (payload.updatedAt === 0 && !isEmptyState(payload)) {
+        payload = makeState(payload.checked, Date.now());
+        updatedAt = payload.updatedAt;
+        writeLocal();
+      }
+      return fetch(SYNC.url, {
+        method: "PUT",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+          "X-Bin-Key": SYNC.key
+        },
+        body: serializeState(payload)
+      }).then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        lastPushAt = Date.now();
+        return payload;
+      });
+    }
+
+    function schedulePush() {
+      if (syncTimer) clearTimeout(syncTimer);
+      setSyncStatus("pending", "Synchronisation…");
+      syncTimer = setTimeout(function () {
+        syncTimer = null;
+        flushPush();
+      }, SYNC.debounceMs);
+    }
+
+    function flushPush() {
+      if (syncTimer) {
+        clearTimeout(syncTimer);
+        syncTimer = null;
+      }
+      if (!isOnline()) {
+        setSyncStatus("off", "Hors ligne");
+        return pushChain;
+      }
+      setSyncStatus("pending", "Synchronisation…");
+      var snapshot = currentState();
+      pushChain = pushChain.then(function () {
+        return pushRemote(snapshot);
+      }).then(function () {
+        if (!syncTimer) setSyncStatus("ok", "Synchronisé");
+      }).catch(function () {
+        setSyncStatus(isOnline() ? "err" : "off", isOnline() ? "Erreur de synchro" : "Hors ligne");
+      });
+      return pushChain;
+    }
+
+    function syncFromRemote(opts) {
+      var allowHeartbeat = !opts || opts.heartbeat !== false;
+      if (!isOnline()) {
+        setSyncStatus("off", "Hors ligne");
+        return Promise.resolve();
+      }
+      if (syncTimer) return flushPush();
+      setSyncStatus("pending", "Synchronisation…");
+      return fetchRemote().then(function (remote) {
+        var merged = mergeStates(currentState(), remote);
+        if (merged.source === "remote" && !checkedEqual(merged.state.checked, checked)) {
+          applyingRemote = true;
+          applyState(merged.state);
+          applyingRemote = false;
+        } else if (merged.source === "local" && merged.state.updatedAt && merged.state.updatedAt !== updatedAt) {
+          applyState(merged.state, { updateUI: false });
+        } else if (merged.reason === "migrate" && merged.state.updatedAt === 0) {
+          updatedAt = Date.now();
+          writeLocal();
+        }
+        var needsPush = merged.shouldPush;
+        var needsHeartbeat = allowHeartbeat && !needsPush && (Date.now() - Math.max(merged.state.updatedAt || 0, lastPushAt) >= SYNC.heartbeatMs);
+        if (needsPush || needsHeartbeat) return flushPush();
+        setSyncStatus("ok", "Synchronisé");
+      }).catch(function () {
+        setSyncStatus(isOnline() ? "err" : "off", isOnline() ? "Erreur de synchro" : "Hors ligne");
+      });
+    }
+
+    function writeStore() {
+      writeLocal();
+      if (!applyingRemote) schedulePush();
     }
 
     function esc(s) {
@@ -1824,13 +2102,6 @@
       });
     }
 
-    function onToggle(id, value) {
-      if (value) checked[id] = true;
-      else delete checked[id];
-      writeStore();
-      updateUI();
-    }
-
     function scrollToNext() {
       var next = firstUnchecked(data, checked);
       if (!next) return;
@@ -1842,8 +2113,13 @@
     }
 
     renderParts();
-    checked = readStore();
+    (function bootLocal() {
+      var local = readStore();
+      checked = cloneChecked(local.checked);
+      updatedAt = local.updatedAt;
+    })();
     updateUI();
+    syncFromRemote();
 
     document.getElementById("parts").addEventListener("change", function (ev) {
       var t = ev.target;
@@ -1856,11 +2132,32 @@
     document.getElementById("btnReset").addEventListener("click", function () {
       if (confirm("Effacer toute la progression ? Cette action est définitive.")) {
         checked = {};
+        updatedAt = Date.now();
         writeStore();
         updateUI();
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
     });
+
+    function onToggle(id, value) {
+      if (value) checked[id] = true;
+      else delete checked[id];
+      updatedAt = Date.now();
+      writeStore();
+      updateUI();
+    }
+
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "hidden") {
+        if (syncTimer) flushPush();
+      } else if (document.visibilityState === "visible") {
+        syncFromRemote();
+      }
+    });
+    window.addEventListener("focus", function () { syncFromRemote(); });
+    window.addEventListener("online", function () { syncFromRemote(); });
+    window.addEventListener("offline", function () { setSyncStatus("off", "Hors ligne"); });
+    window.addEventListener("pagehide", function () { if (syncTimer) flushPush(); });
   })(typeof window !== "undefined" ? window : globalThis);
   </script>
 </body>
